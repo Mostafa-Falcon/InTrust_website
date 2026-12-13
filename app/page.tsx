@@ -405,7 +405,7 @@ export default function Home() {
             {supportUrl ? <a className="button button-whatsapp" href={supportUrl} target="_blank" rel="noopener noreferrer"><MessageCircle size={17} /> تواصل عبر واتساب</a> : <span className="support-config-note">قناة التواصل ستُتاح هنا بعد إعداد رقم خدمة العملاء.</span>}
           </div>
         </div>
-        <div className="site-container footer-bottom"><span>© {new Date().getFullYear()} InTrust. جميع الحقوق محفوظة.</span><span>MOVE WITH CONFIDENCE</span></div>
+        <div className="site-container footer-bottom"><span>© 2025 InTrust. جميع الحقوق محفوظة.</span><span>MOVE WITH CONFIDENCE</span></div>
       </footer>
     </main>
   );
