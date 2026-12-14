@@ -11,6 +11,7 @@ import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabaseClient";
 
 const APK_URL =
+  process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL ||
   "https://kgakvohamxyksxbigxhk.supabase.co/storage/v1/object/public/app-releases/InTrust_App.apk";
 
 const faqs = [
@@ -81,6 +82,11 @@ export default function Home() {
     }
     if (password.length < 8) {
       setFormError("يجب ألا تقل كلمة المرور عن 8 أحرف أو أرقام.");
+      return;
+    }
+
+    if (!supabase) {
+      setFormError("خدمة التسجيل غير متاحة حاليًا. حاول مرة أخرى لاحقًا.");
       return;
     }
 
@@ -361,13 +367,13 @@ export default function Home() {
             <SectionLabel>تطبيق InTrust</SectionLabel>
             <h2>كل خدماتك،<br /><span>في تطبيق واحد.</span></h2>
             <p>حمّل نسخة Android من التطبيق، وأنشئ حسابك كعميل أو ابدأ خطوات الانضمام كسائق.</p>
-            <a className="button button-primary" href={APK_URL} download="InTrust_App.apk">
+            <a className="button button-primary" href={APK_URL || "#download"} download="InTrust_App.apk" aria-disabled={!APK_URL}>
               تحميل تطبيق Android <Download size={18} />
             </a>
             <small className="download-note">قد يطلب هاتفك السماح بتثبيت التطبيقات من خارج متجر Google Play.</small>
           </div>
           <div className="qr-panel">
-            <div className="qr-frame"><QRCodeSVG value={APK_URL} size={184} bgColor="#ffffff" fgColor="#09251f" includeMargin /></div>
+            <div className="qr-frame">{APK_URL ? <QRCodeSVG value={APK_URL} size={184} bgColor="#ffffff" fgColor="#09251f" includeMargin /> : <span>رابط التحميل غير متاح حاليًا</span>}</div>
             <b>امسح الرمز بكاميرا هاتفك</b>
             <span>لفتح رابط تنزيل التطبيق</span>
           </div>

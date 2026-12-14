@@ -279,3 +279,20 @@ button, a { -webkit-tap-highlight-color: transparent; }
   .footer-main { grid-template-columns: 1fr; }
   .footer-brand { grid-column: auto; }
 }
+
+/* Shared interaction states and reduced-motion support. */
+:where(a, button, input, [role="button"]):focus-visible {
+  outline: 3px solid var(--mint);
+  outline-offset: 3px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
