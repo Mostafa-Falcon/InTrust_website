@@ -1,18 +1,19 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import type { FormEvent, ReactNode } from "react";
 import {
   ArrowLeft, Award, Check, CheckCircle2, ChevronDown, Download,
   MapPin, Menu, MessageCircle, Package, Route, ShieldCheck,
-  Sparkles, Wallet, X, CarFront, Plane, Headphones,
+  Smartphone, Sparkles, Wallet, X, CarFront, Plane, Headphones,
 } from "lucide-react";
 import { QRCodeSVG } from "qrcode.react";
 import { supabase } from "@/lib/supabaseClient";
 
-const APK_URL =
+const DEFAULT_APK_URL =
   process.env.NEXT_PUBLIC_APP_DOWNLOAD_URL ||
   "https://kgakvohamxyksxbigxhk.supabase.co/storage/v1/object/public/app-releases/InTrust_App.apk";
+const DEFAULT_IOS_URL = process.env.NEXT_PUBLIC_IOS_DOWNLOAD_URL || "";
 
 const faqs = [
   {
@@ -20,8 +21,8 @@ const faqs = [
     a: "أنشئ حسابك من التطبيق، ثم اختر خدمة الرحلات وحدد نقطة الانطلاق والوجهة وموعد الرحلة. يظهر السعر وفق قواعد التسعير المعتمدة داخل المنصة قبل تأكيد الطلب.",
   },
   {
-    q: "هل يمكنني حجز رحلة إلى مطار برج العرب؟",
-    a: "يمكنك اختيار خدمة مطار برج العرب من التطبيق وتحديد موقع الاستلام وموعد الرحلة، ثم متابعة حالة الطلب من حسابك.",
+    q: "كيف أستفيد من خدمة المطارات وأضف رقم الرحلة الجوية؟",
+    a: "عند اختيار الانطلاق من أي مطار أو التوجه إلى مطار برج العرب، يظهر لك حقل رقم الرحلة الجوية لمتابعة موعد الوصول بدقة وتجهيز السائق في الوقت المناسب.",
   },
   {
     q: "كيف ينضم السائق إلى InTrust؟",
@@ -33,11 +34,11 @@ const faqs = [
   },
   {
     q: "كيف يحصل العميل والسائق على النقاط؟",
-    a: "تُضاف 10 نقاط للعميل و10 نقاط للسائق عند اكتمال الرحلة بنجاح. تفاصيل استخدام النقاط ومزايا استبدالها تُعلن عند إتاحتها رسميًا.",
+    a: "تُضاف 10 نقاط للعميل و10 نقاط للسائق عند اكتمال الرحلة بنجاح، بالإضافة إلى 50 نقطة مكافأة دعوة صديق بعد إتمام أول رحلة له.",
   },
   {
-    q: "هل يعرض التطبيق موقع السائق لحظيًا؟",
-    a: "يعرض التطبيق حالة الرحلة ومواقعها المتاحة. مشاركة موقع السائق المباشر تحتاج إلى تفعيل صلاحية الموقع وتنفيذ خدمة مشاركة الموقع؛ لذلك لا نعد بتتبع حي قبل إتاحته واختباره.",
+    q: "هل يتوفر التطبيق لهواتف Android وiPhone؟",
+    a: "نعم، يمكنك التبديل في قسم التحميل بين نسخة Android المباشرة ونسخة iPhone (iOS)، كما يمكنك مسح كود QR أو طباعته للمشاركة والدعاية.",
   },
 ];
 
@@ -55,11 +56,45 @@ export default function Home() {
   const [formError, setFormError] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [selectedPlatform, setSelectedPlatform] = useState<"android" | "ios">("android");
+  const [androidUrl, setAndroidUrl] = useState(DEFAULT_APK_URL);
+  const [iosUrl, setIosUrl] = useState(DEFAULT_IOS_URL);
+  const [whatsappNumber, setWhatsappNumber] = useState(
+    process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP || "",
+  );
+
+  useEffect(() => {
+    let active = true;
+    async function loadRemoteSettings() {
+      if (!supabase) return;
+      try {
+        const { data } = await supabase
+          .from("app_settings")
+          .select("key, value")
+          .in("key", ["app_download_url", "ios_download_url", "support_whatsapp"]);
+        if (!active || !data) return;
+        for (const row of data) {
+          const val = (row.value as string | null)?.trim() || "";
+          if (row.key === "app_download_url" && val) setAndroidUrl(val);
+          if (row.key === "ios_download_url" && val) setIosUrl(val);
+          if (row.key === "support_whatsapp" && val) setWhatsappNumber(val);
+        }
+      } catch {
+        // Keep env/default fallbacks cleanly.
+      }
+    }
+    loadRemoteSettings();
+    return () => {
+      active = false;
+    };
+  }, []);
 
   const supportUrl = useMemo(() => {
-    const number = process.env.NEXT_PUBLIC_SUPPORT_WHATSAPP?.replace(/\D/g, "");
+    const number = whatsappNumber.replace(/\D/g, "");
     return number ? `https://wa.me/${number}` : null;
-  }, []);
+  }, [whatsappNumber]);
+
+  const activeDownloadUrl = selectedPlatform === "android" ? androidUrl : iosUrl;
 
   const handleDriverSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -208,7 +243,7 @@ export default function Home() {
       <section className="value-strip">
         <div className="site-container value-grid">
           <div><span className="value-icon"><Route /></span><span><b>رحلات بين المدن</b><small>تنقّل منظم بين وجهاتك</small></span></div>
-          <div><span className="value-icon"><Plane /></span><span><b>مشاوير المطار</b><small>من وإلى مطار برج العرب</small></span></div>
+          <div><span className="value-icon"><Plane /></span><span><b>مشاوير جميع المطارات</b><small>من وإلى المطار برقم الرحلة</small></span></div>
           <div><span className="value-icon"><Package /></span><span><b>توصيل الطرود</b><small>أرسل طلبك بسهولة</small></span></div>
           <div><span className="value-icon"><Headphones /></span><span><b>دعم ومساعدة</b><small>قنوات تواصل عند توفرها</small></span></div>
         </div>
@@ -230,8 +265,8 @@ export default function Home() {
             </article>
             <article className="service-card">
               <div className="service-card-top"><span className="large-service-icon"><Plane /></span><span className="service-index">02</span></div>
-              <h3>من وإلى مطار برج العرب</h3>
-              <p>رتّب انتقالك من المطار أو إليه، وأرسل تفاصيل الرحلة وموعدها من مكان واحد.</p>
+              <h3>من وإلى جميع المطارات</h3>
+              <p>اطلب رحلتك من أي مطار أو إلى مطار برج العرب، وأضف رقم الرحلة الجوية لتجهيز السائق في موعد وصولك.</p>
               <a href="#download">احجز مشوارك <ArrowLeft size={16} /></a>
             </article>
             <article className="service-card">
@@ -366,16 +401,82 @@ export default function Home() {
           <div className="download-copy">
             <SectionLabel>تطبيق InTrust</SectionLabel>
             <h2>كل خدماتك،<br /><span>في تطبيق واحد.</span></h2>
-            <p>حمّل نسخة Android من التطبيق، وأنشئ حسابك كعميل أو ابدأ خطوات الانضمام كسائق.</p>
-            <a className="button button-primary" href={APK_URL || "#download"} download="InTrust_App.apk" aria-disabled={!APK_URL}>
-              تحميل تطبيق Android <Download size={18} />
-            </a>
-            <small className="download-note">قد يطلب هاتفك السماح بتثبيت التطبيقات من خارج متجر Google Play.</small>
+            <p>اختر نظام هاتفك لتحميل التطبيق مباشرة، أو امسح كود QR بكاميرا هاتفك للبدء فورًا.</p>
+
+            <div className="platform-switcher" role="tablist" aria-label="اختر نظام التشغيل">
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedPlatform === "android"}
+                className={`platform-tab ${selectedPlatform === "android" ? "platform-tab-active" : ""}`}
+                onClick={() => setSelectedPlatform("android")}
+              >
+                <Smartphone size={17} /> Android (APK مباشر)
+              </button>
+              <button
+                type="button"
+                role="tab"
+                aria-selected={selectedPlatform === "ios"}
+                className={`platform-tab ${selectedPlatform === "ios" ? "platform-tab-active" : ""}`}
+                onClick={() => setSelectedPlatform("ios")}
+              >
+                <Smartphone size={17} /> iPhone (iOS)
+              </button>
+            </div>
+
+            <div className="download-actions-row">
+              {selectedPlatform === "android" ? (
+                <a
+                  className="button button-primary"
+                  href={androidUrl || "#download"}
+                  download="InTrust_App.apk"
+                  aria-disabled={!androidUrl}
+                >
+                  تحميل تطبيق Android <Download size={18} />
+                </a>
+              ) : iosUrl ? (
+                <a
+                  className="button button-primary"
+                  href={iosUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                >
+                  تنزيل لـ iPhone (iOS) <Download size={18} />
+                </a>
+              ) : (
+                <span className="button button-primary button-disabled">
+                  نسخة iPhone قيد التجهيز على App Store
+                </span>
+              )}
+            </div>
+
+            <small className="download-note">
+              {selectedPlatform === "android"
+                ? "قد يطلب هاتفك السماح بتثبيت التطبيقات من خارج متجر Google Play."
+                : "يمكن إضافة وتحديث رابط App Store أو TestFlight مباشرة من لوحة تحكم الإدارة."}
+            </small>
           </div>
           <div className="qr-panel">
-            <div className="qr-frame">{APK_URL ? <QRCodeSVG value={APK_URL} size={184} bgColor="#ffffff" fgColor="#09251f" includeMargin /> : <span>رابط التحميل غير متاح حاليًا</span>}</div>
+            <div className="qr-platform-pill">
+              {selectedPlatform === "android" ? "نسخة Android" : "نسخة iPhone (iOS)"}
+            </div>
+            <div className="qr-frame">
+              {activeDownloadUrl ? (
+                <QRCodeSVG
+                  id="intrust-download-qr"
+                  value={activeDownloadUrl}
+                  size={188}
+                  bgColor="#ffffff"
+                  fgColor="#09251f"
+                  includeMargin
+                  level="H"
+                />
+              ) : (
+                <span className="qr-empty-note">سيظهر كود QR هنا فور إضافة رابط iOS من لوحة التحكم</span>
+              )}
+            </div>
             <b>امسح الرمز بكاميرا هاتفك</b>
-            <span>لفتح رابط تنزيل التطبيق</span>
+            <span>لفتح رابط تنزيل التطبيق مباشرة</span>
           </div>
         </div>
       </section>
