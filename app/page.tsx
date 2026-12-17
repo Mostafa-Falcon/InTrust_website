@@ -56,6 +56,8 @@ export default function Home() {
   const [formError, setFormError] = useState("");
   const [openFaq, setOpenFaq] = useState<number | null>(0);
   const [mobileMenu, setMobileMenu] = useState(false);
+  const [accountType, setAccountType] = useState<"driver" | "customer">("driver");
+  const [lastCreatedRole, setLastCreatedRole] = useState<"driver" | "customer">("driver");
   const [selectedPlatform, setSelectedPlatform] = useState<"android" | "ios">("android");
   const [androidUrl, setAndroidUrl] = useState(DEFAULT_APK_URL);
   const [iosUrl, setIosUrl] = useState(DEFAULT_IOS_URL);
@@ -94,9 +96,11 @@ export default function Home() {
     return number ? `https://wa.me/${number}` : null;
   }, [whatsappNumber]);
 
-  const activeDownloadUrl = selectedPlatform === "android" ? androidUrl : iosUrl;
+  const hasIosAvailable = iosUrl.trim().length > 0;
+  const effectivePlatform = selectedPlatform === "ios" && hasIosAvailable ? "ios" : "android";
+  const activeDownloadUrl = effectivePlatform === "android" ? androidUrl : iosUrl;
 
-  const handleDriverSignUp = async (event: FormEvent<HTMLFormElement>) => {
+  const handleAccountSignUp = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setFormError("");
     setFormSuccess(false);
@@ -134,11 +138,13 @@ export default function Home() {
           data: {
             full_name: fullName.trim(),
             phone: normalizedPhone,
-            requested_account_type: "driver",
+            role: accountType,
+            requested_account_type: accountType,
           },
         },
       });
       if (error) throw error;
+      setLastCreatedRole(accountType);
       setFormSuccess(true);
       setFullName("");
       setEmail("");
@@ -369,27 +375,66 @@ export default function Home() {
           <div id="driver-join" className="driver-form-card">
             <div className="form-heading">
               <span className="form-icon"><CarFront /></span>
-              <div><h3>ابدأ التسجيل كسائق</h3><p>بياناتك الأولية لفتح حساب سائق على InTrust.</p></div>
+              <div>
+                <h3>{accountType === "driver" ? "ابدأ التسجيل كسائق" : "أنشئ حساب عميل جديد"}</h3>
+                <p>
+                  {accountType === "driver"
+                    ? "أنشئ حسابك المبدئي هنا، ثم استكمل رفع مستنداتك من التطبيق."
+                    : "أنشئ حسابك كعميل وابدأ حجز رحلاتك مباشرة من التطبيق."}
+                </p>
+              </div>
             </div>
             {formSuccess ? (
               <div className="form-success">
                 <span><CheckCircle2 size={34} /></span>
-                <h3>تم إرسال طلب التسجيل</h3>
-                <p>إذا كان تأكيد البريد الإلكتروني مفعّلًا، راجع بريدك لإكمال إنشاء الحساب. بعد ذلك سجّل الدخول من التطبيق لاستكمال رفع المستندات المطلوبة.</p>
+                <h3>{lastCreatedRole === "driver" ? "تم إرسال طلب انضمام السائق" : "تم إنشاء حساب العميل بنجاح"}</h3>
+                <p>
+                  {lastCreatedRole === "driver"
+                    ? "وصل طلبك إلى لوحة إدارة InTrust! الآن حمّل التطبيق وسجّل دخولك بنفس البريد وكلمة المرور لاستكمال رفع مستنداتك واعتماد الحساب."
+                    : "يمكنك الآن تحميل تطبيق InTrust وتسجيل الدخول لطلب رحلاتك بين المدن أو من وإلى المطارات فورًا."}
+                </p>
                 <a className="button button-primary" href="#download">تحميل تطبيق InTrust</a>
-                <button className="reset-form" onClick={() => setFormSuccess(false)}>تقديم طلب آخر</button>
+                <button className="reset-form" onClick={() => setFormSuccess(false)}>تسجيل حساب آخر</button>
               </div>
             ) : (
-              <form onSubmit={handleDriverSignUp} className="driver-form">
+              <form onSubmit={handleAccountSignUp} className="driver-form">
+                <div className="role-switcher" role="tablist" aria-label="اختر نوع الحساب">
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={accountType === "driver"}
+                    className={`role-tab ${accountType === "driver" ? "role-tab-active" : ""}`}
+                    onClick={() => setAccountType("driver")}
+                  >
+                    <CarFront size={16} /> تسجيل كسائق
+                  </button>
+                  <button
+                    type="button"
+                    role="tab"
+                    aria-selected={accountType === "customer"}
+                    className={`role-tab ${accountType === "customer" ? "role-tab-active" : ""}`}
+                    onClick={() => setAccountType("customer")}
+                  >
+                    <ShieldCheck size={16} /> تسجيل كعميل
+                  </button>
+                </div>
                 {formError && <div className="form-error" role="alert">{formError}</div>}
                 <label>الاسم الكامل<input value={fullName} onChange={e => setFullName(e.target.value)} placeholder="الاسم كما هو في البطاقة" autoComplete="name" required /></label>
                 <label>البريد الإلكتروني<input type="email" value={email} onChange={e => setEmail(e.target.value)} placeholder="name@example.com" autoComplete="email" required /></label>
                 <label>رقم الهاتف<input type="tel" value={phone} onChange={e => setPhone(e.target.value)} placeholder="01xxxxxxxxx" autoComplete="tel" required /></label>
                 <label>كلمة المرور<input type="password" value={password} onChange={e => setPassword(e.target.value)} placeholder="8 أحرف أو أرقام على الأقل" minLength={8} autoComplete="new-password" required /></label>
                 <button className="button button-primary submit-button" type="submit" disabled={isSubmitting}>
-                  {isSubmitting ? "جارٍ إرسال الطلب..." : "إنشاء طلب الانضمام"} <ArrowLeft size={18} />
+                  {isSubmitting
+                    ? "جارٍ إرسال الطلب..."
+                    : accountType === "driver"
+                      ? "إنشاء طلب انضمام سائق"
+                      : "إنشاء حساب عميل"} <ArrowLeft size={18} />
                 </button>
-                <small className="form-privacy">بإرسال الطلب، أنت توافق على استخدام البيانات لإنشاء الحساب ومراجعة طلب الانضمام.</small>
+                <small className="form-privacy">
+                  {accountType === "driver"
+                    ? "بعد إرسال الطلب، يصل حسابك للإدارة ويُستكمل رفع الرخص والمستندات عبر تطبيق InTrust."
+                    : "بإرسال الطلب، أنت توافق على إنشاء حساب العميل لاستخدام خدمات InTrust."}
+                </small>
               </form>
             )}
           </div>
@@ -401,31 +446,37 @@ export default function Home() {
           <div className="download-copy">
             <SectionLabel>تطبيق InTrust</SectionLabel>
             <h2>كل خدماتك،<br /><span>في تطبيق واحد.</span></h2>
-            <p>اختر نظام هاتفك لتحميل التطبيق مباشرة، أو امسح كود QR بكاميرا هاتفك للبدء فورًا.</p>
+            <p>
+              {hasIosAvailable
+                ? "اختر نظام هاتفك لتحميل التطبيق مباشرة، أو امسح كود QR بكاميرا هاتفك للبدء فورًا."
+                : "حمّل نسخة Android من التطبيق مباشرة، أو امسح كود QR بكاميرا هاتفك للبدء فورًا."}
+            </p>
 
-            <div className="platform-switcher" role="tablist" aria-label="اختر نظام التشغيل">
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedPlatform === "android"}
-                className={`platform-tab ${selectedPlatform === "android" ? "platform-tab-active" : ""}`}
-                onClick={() => setSelectedPlatform("android")}
-              >
-                <Smartphone size={17} /> Android (APK مباشر)
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={selectedPlatform === "ios"}
-                className={`platform-tab ${selectedPlatform === "ios" ? "platform-tab-active" : ""}`}
-                onClick={() => setSelectedPlatform("ios")}
-              >
-                <Smartphone size={17} /> iPhone (iOS)
-              </button>
-            </div>
+            {hasIosAvailable && (
+              <div className="platform-switcher" role="tablist" aria-label="اختر نظام التشغيل">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectivePlatform === "android"}
+                  className={`platform-tab ${effectivePlatform === "android" ? "platform-tab-active" : ""}`}
+                  onClick={() => setSelectedPlatform("android")}
+                >
+                  <Smartphone size={17} /> Android (APK مباشر)
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={effectivePlatform === "ios"}
+                  className={`platform-tab ${effectivePlatform === "ios" ? "platform-tab-active" : ""}`}
+                  onClick={() => setSelectedPlatform("ios")}
+                >
+                  <Smartphone size={17} /> iPhone (iOS)
+                </button>
+              </div>
+            )}
 
             <div className="download-actions-row">
-              {selectedPlatform === "android" ? (
+              {effectivePlatform === "android" ? (
                 <a
                   className="button button-primary"
                   href={androidUrl || "#download"}
@@ -434,7 +485,7 @@ export default function Home() {
                 >
                   تحميل تطبيق Android <Download size={18} />
                 </a>
-              ) : iosUrl ? (
+              ) : (
                 <a
                   className="button button-primary"
                   href={iosUrl}
@@ -443,22 +494,18 @@ export default function Home() {
                 >
                   تنزيل لـ iPhone (iOS) <Download size={18} />
                 </a>
-              ) : (
-                <span className="button button-primary button-disabled">
-                  نسخة iPhone قيد التجهيز على App Store
-                </span>
               )}
             </div>
 
             <small className="download-note">
-              {selectedPlatform === "android"
+              {effectivePlatform === "android"
                 ? "قد يطلب هاتفك السماح بتثبيت التطبيقات من خارج متجر Google Play."
-                : "يمكن إضافة وتحديث رابط App Store أو TestFlight مباشرة من لوحة تحكم الإدارة."}
+                : "نسخة iOS متاحة رسميًا عبر رابط متجر Apple."}
             </small>
           </div>
           <div className="qr-panel">
             <div className="qr-platform-pill">
-              {selectedPlatform === "android" ? "نسخة Android" : "نسخة iPhone (iOS)"}
+              {effectivePlatform === "android" ? "نسخة Android" : "نسخة iPhone (iOS)"}
             </div>
             <div className="qr-frame">
               {activeDownloadUrl ? (
